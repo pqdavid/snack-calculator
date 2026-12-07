@@ -43,17 +43,21 @@
   <div id="overlay" class="overlay" aria-hidden="true"></div>
 
   <!-- 底部品項面板 -->
-  <section id="sheet" class="sheet" aria-label="預設品項">
+  <section id="sheet" class="sheet" aria-label="品項面板">
     <div id="sheet-handle" class="sheet-name">
       <span class="sheet-grip" aria-hidden="true"></span>
-      <span class="sheet-title">預設品項</span>
+      <div class="toggle-group" role="tablist" aria-label="品項分類">
+        <button class="toggle-btn is-active" type="button" role="tab" aria-selected="true" aria-controls="item-list" data-tab="常用">常用</button>
+        <button class="toggle-btn" type="button" role="tab" aria-selected="false" aria-controls="item-list" data-tab="零食">零食</button>
+        <button class="toggle-btn" type="button" role="tab" aria-selected="false" aria-controls="item-list" data-tab="飲料">飲料</button>
+      </div>
       <button id="sheet-toggle" class="icon-btn" type="button" aria-label="展開品項面板" aria-expanded="false">
         <img class="icon-expand" src="./assets/icons/scale-up.svg" width="12" height="12" alt="">
         <img class="icon-collapse" src="./assets/icons/scale-down.svg" width="12" height="12" alt="">
       </button>
     </div>
 
-    <div id="item-list" class="item-list" role="group" aria-label="品項選擇">
+    <div id="item-list" class="item-list" role="tabpanel" aria-label="品項選擇">
       <p class="list-status">品項載入中…</p>
     </div>
 

@@ -281,8 +281,8 @@ body.is-dragging { user-select: none; }
 
 .sheet-name {
   position: relative; flex: none;
-  display: flex; align-items: center; justify-content: space-between;
-  height: 27px; padding: 0 var(--p-md);
+  display: flex; align-items: center; gap: var(--p-md);
+  padding: 0 var(--p-md);
   touch-action: none; cursor: grab; user-select: none;
 }
 body.is-dragging .sheet-name { cursor: grabbing; }
@@ -290,11 +290,33 @@ body.is-dragging .sheet-name { cursor: grabbing; }
   position: absolute; left: 50%; top: -6px; transform: translateX(-50%);
   width: 36px; height: 4px; border-radius: 2px; background: var(--border-inner);
 }
-.sheet-title { font-size: 14px; line-height: 24px; color: #000; }
+
+/* 分類選單（ToggleGroup） */
+.toggle-group {
+  flex: 1 1 0; min-width: 0;
+  display: flex; align-items: center;
+  padding: var(--p-sm);
+  background: var(--bg-hardwallpaper);
+  border-radius: var(--r-md);
+}
+.toggle-btn {
+  flex: 1 1 0; min-width: 0; height: 36px;
+  padding: var(--p-sm) var(--p-md);
+  background: none; border: 0; border-radius: var(--r-sm);
+  font-size: 16px; line-height: 24px; color: var(--text-normal);
+  transition: background-color .15s, color .15s;
+}
+.toggle-btn:not(.is-active):hover { background: rgba(255, 255, 255, .6); }
+.toggle-btn.is-active {
+  background: var(--bg-primary); color: var(--text-inverse);
+  box-shadow: var(--shadow-md);
+}
+.toggle-btn:focus-visible { outline: 2px solid var(--border-primary); outline-offset: 2px; }
 
 .icon-btn {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 36px; height: 24px; padding: var(--p-xs);
+  flex: none;
+  width: 36px; height: 36px; padding: var(--p-sm);
   background: none; border: 0; border-radius: var(--r-md);
 }
 .icon-btn:hover { background: var(--bg-hardwallpaper); }
