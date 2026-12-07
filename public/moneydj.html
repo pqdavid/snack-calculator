@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MoneyDJTV</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-page: #0f172a;
+      --bg-surface: #020617;
+      --bg-surface-alt: #020818;
+      --bg-chip: #0b1220;
+      --accent: #fbbf24;
+      --accent-soft: rgba(251, 191, 36, 0.12);
+      --accent-strong: #f59e0b;
+      --accent-red: #f97373;
+      --text-primary: #f9fafb;
+      --text-secondary: #9ca3af;
+      --text-muted: #6b7280;
+      --border-subtle: rgba(148, 163, 184, 0.25);
+      --border-strong: rgba(148, 163, 184, 0.5);
+      --radius-lg: 18px;
+      --radius-xl: 24px;
+      --radius-pill: 999px;
+      --shadow-soft: 0 20px 60px rgba(15, 23, 42, 0.75);
+      --gap-xs: 4px;
+      --gap-sm: 8px;
+      --gap-md: 12px;
+      --gap-lg: 16px;
+      --gap-xl: 24px;
+      --gap-2xl: 32px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Noto Sans TC", "Noto Sans CJK TC", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(120% 180% at 50% -20%, #1e293b 0, #020617 45%, #000 100%);
+      color: var(--text-primary);
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .page {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 24px 20px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap-2xl);
+    }
+
+    /* Channel bar */
+    .channel-bar {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-sm);
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(15, 23, 42, 0.9), rgba(15, 23, 42, 0.4));
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.55);
+      position: sticky;
+      top: 10px;
+      z-index: 20;
+    }
+
+    .channel-pill {
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      line-height: 1.2;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .channel-pill.is-active {
+      background: radial-gradient(120% 200% at 0% 0%, #fbbf24 0, #f97316 40%, #ef4444 85%);
+      color: #020617;
+      font-weight: 600;
+      border-color: rgba(15, 23, 42, 0.6);
+      box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.3), 0 10px 30px rgba(248, 250, 252, 0.25);
+    }
+
+    .channel-pill.is-sub {
+      background: rgba(15, 23, 42, 0.7);
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+
+    /* Header */
+    .site-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--gap-xl);
+      padding: 18px 22px;
+      border-radius: var(--radius-xl);
+      background:
+        radial-gradient(circle at 0 0, rgba(251, 191, 36, 0.09), transparent 55%),
+        linear-gradient(145deg, rgba(15, 23, 42, 0.95), rgba(15, 23, 42, 0.98));
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .site-header-left {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .logo-mark {
+      width: 44px;
+      height: 44px;
+      border-radius: 16px;
+      background:
+        radial-gradient(circle at 20% 0, #facc15 0, #f59e0b 25%, transparent 60%),
+        radial-gradient(circle at 100% 100%, #0ea5e9 0, #0f172a 40%),
+        #020617;
+      border: 1px solid rgba(248, 250, 252, 0.82);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.9);
+    }
+
+    .logo-mark span {
+      font-weight: 800;
+      font-size: 20px;
+      letter-spacing: 0.04em;
+      color: #020617;
+      text-shadow: 0 1px 1px rgba(248, 250, 252, 0.7);
+    }
+
+    .logo-texts {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .logo-main {
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-size: 18px;
+    }
+
+    .logo-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .site-header-right {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-lg);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-md);
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .nav-link {
+      padding: 6px 10px;
+      border-radius: var(--radius-pill);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.18s ease-out;
+    }
+
+    .nav-link:hover {
+      color: var(--text-primary);
+      border-color: rgba(148, 163, 184, 0.5);
+      background: rgba(15, 23, 42, 0.8);
+    }
+
+    .nav-link.is-live {
+      border-color: rgba(248, 113, 113, 0.8);
+      background: radial-gradient(circle at 0 0, rgba(248, 113, 113, 0.2), transparent 70%);
+      color: #fecaca;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .nav-link-badge {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #ef4444;
+      box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.35);
+    }
+
+    .search-input {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(148, 163, 184, 0.55);
+      background: radial-gradient(circle at 0 0, rgba(15, 23, 42, 0.9), rgba(15, 23, 42, 0.94));
+      color: var(--text-secondary);
+      font-size: 12px;
+      min-width: 180px;
+    }
+
+    .search-input span {
+      opacity: 0.7;
+    }
+
+    .search-kbd {
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1px solid rgba(148, 163, 184, 0.55);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    /* Layout grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 2.1fr) minmax(0, 0.9fr);
+      gap: var(--gap-xl);
+      align-items: flex-start;
+    }
+
+    /* Hero section */
+    .hero {
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap-lg);
+      padding: 20px 20px 22px;
+      background:
+        radial-gradient(circle at 0 0, rgba(251, 191, 36, 0.10), transparent 60%),
+        linear-gradient(160deg, rgba(15, 23, 42, 0.96), rgba(15, 23, 42, 0.98));
+      border-radius: var(--radius-xl);
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .hero-video-shell {
+      position: relative;
+      border-radius: var(--radius-lg);
+      border: 1px solid rgba(15, 23, 42, 0.9);
+      overflow: hidden;
+      background:
+        linear-gradient(145deg, rgba(15, 23, 42, 0.9), rgba(15, 23, 42, 1)),
+        radial-gradient(circle at 10% 0, rgba(96, 165, 250, 0.4), transparent 55%);
+      aspect-ratio: 16 / 9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      isolation: isolate;
+    }
+
+    .hero-video-inner {
+      width: 102%;
+      height: 102%;
+      border-radius: calc(var(--radius-lg) - 6px);
+      background:
+        radial-gradient(circle at 15% 0, rgba(248, 250, 252, 0.15), transparent 55%),
+        radial-gradient(circle at 80% 100%, rgba(251, 191, 36, 0.2), transparent 60%),
+        linear-gradient(130deg, #020617, #020617);
+      border: 1px solid rgba(148, 163, 184, 0.75);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hero-play {
+      width: 72px;
+      height: 72px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 0 0, #f97316 0, #ef4444 45%, #b91c1c 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        0 0 0 6px rgba(15, 23, 42, 0.85),
+        0 24px 50px rgba(248, 113, 113, 0.7);
+    }
+
+    .hero-play::before {
+      content: "";
+      display: block;
+      margin-left: 4px;
+      border-style: solid;
+      border-width: 12px 0 12px 20px;
+      border-color: transparent transparent transparent #fefce8;
+    }
+
+    .hero-live-tag {
+      position: absolute;
+      left: 18px;
+      top: 16px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(248, 113, 113, 0.8);
+      font-size: 11px;
+      color: #fecaca;
+      backdrop-filter: blur(10px);
+    }
+
+    .hero-live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #ef4444;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.45);
+    }
+
+    .hero-time {
+      position: absolute;
+      right: 14px;
+      bottom: 12px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.75);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hero-tag-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--gap-md);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .hero-tag {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+      border: 1px solid rgba(250, 204, 21, 0.6);
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hero-caption {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hero-caption-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.8);
+    }
+
+    .hero-title {
+      font-size: 20px;
+      line-height: 1.4;
+      font-weight: 700;
+    }
+
+    .hero-desc {
+      font-size: 13px;
+      line-height: 1.7;
+      color: var(--text-secondary);
+    }
+
+    /* Right hero list */
+    .hero-aside {
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap-md);
+      padding: 18px 18px 20px;
+      border-radius: var(--radius-xl);
+      background: radial-gradient(circle at 0 0, rgba(15, 23, 42, 0.9), rgba(15, 23, 42, 0.98));
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 16px 40px rgba(15, 23, 42, 0.85);
+    }
+
+    .aside-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .aside-title-row span:first-child {
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .aside-more {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+    }
+
+    .aside-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .aside-item {
+      display: grid;
+      grid-template-columns: 150px minmax(0, 1fr);
+      gap: 10px;
+      padding: 8px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.16s ease-out;
+    }
+
+    .aside-item:hover {
+      border-color: rgba(148, 163, 184, 0.6);
+      background: rgba(15, 23, 42, 0.9);
+      transform: translateY(-1px);
+    }
+
+    .aside-thumb {
+      border-radius: 12px;
+      background: radial-gradient(circle at 0 0, rgba(96, 165, 250, 0.35), transparent 60%), #020617;
+      position: relative;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+    }
+
+    .aside-thumb::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      border: 1px solid rgba(30, 64, 175, 0.8);
+      opacity: 0.9;
+    }
+
+    .aside-content {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .aside-tag-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .aside-tag {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.5);
+    }
+
+    .aside-title {
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--text-primary);
+    }
+
+    /* Second row layout */
+    .second-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+      gap: var(--gap-xl);
+    }
+
+    .section-card {
+      padding: 18px 18px 20px;
+      border-radius: var(--radius-xl);
+      background: linear-gradient(150deg, rgba(15, 23, 42, 0.98), rgba(15, 23, 42, 0.96));
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.8);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .section-header-title {
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .section-header-tagline {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .section-grid-2x2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: minmax(0, 1fr);
+      gap: 10px;
+    }
+
+    .video-card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(30, 64, 175, 0.5);
+    }
+
+    .video-thumb {
+      border-radius: 10px;
+      background: radial-gradient(circle at 0 0, rgba(129, 140, 248, 0.5), transparent 55%),
+                  radial-gradient(circle at 100% 100%, rgba(20, 184, 166, 0.4), transparent 55%),
+                  #020617;
+      position: relative;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+    }
+
+    .video-title {
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .video-meta {
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .video-dot {
+      width: 3px;
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.8);
+    }
+
+    .list-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .list-row {
+      display: grid;
+      grid-template-columns: 1.1fr minmax(0, 1.4fr);
+      gap: 8px;
+      padding: 8px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(30, 64, 175, 0.5);
+    }
+
+    /* Bottom blocks */
+    .bottom-blocks {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 18px;
+    }
+
+    .bottom-row {
+      padding: 18px 18px 20px;
+      border-radius: var(--radius-xl);
+      background: linear-gradient(150deg, rgba(15, 23, 42, 0.98), rgba(15, 23, 42, 0.96));
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.85);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .mini-card {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .mini-thumb {
+      border-radius: 10px;
+      background:
+        radial-gradient(circle at 0 0, rgba(251, 191, 36, 0.4), transparent 55%),
+        #020617;
+      aspect-ratio: 4 / 3;
+      border: 1px solid rgba(55, 65, 81, 0.9);
+    }
+
+    .mini-title {
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    /* Footer */
+    .footer {
+      padding-top: 12px;
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .main-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .second-row {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .bottom-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 720px) {
+      .page {
+        padding: 16px 16px 28px;
+        gap: 18px;
+      }
+
+      .site-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+      }
+
+      .site-header-right {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .nav-links {
+        display: none;
+      }
+
+      .hero {
+        padding: 16px 14px 18px;
+      }
+
+      .hero-aside {
+        padding: 14px 12px 16px;
+      }
+
+      .aside-item {
+        grid-template-columns: 120px minmax(0, 1fr);
+      }
+
+      .channel-bar {
+        overflow-x: auto;
+        padding-inline: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <!-- 頂部頻道列 -->
+    <div class="channel-bar">
+      <div class="channel-pill is-active">MoneyDJTV</div>
+      <div class="channel-pill is-sub">台股直播</div>
+      <div class="channel-pill is-sub">焦點產業</div>
+      <div class="channel-pill is-sub">ETF 專題</div>
+      <div class="channel-pill is-sub">總經 &amp; 匯率</div>
+      <div class="channel-pill is-sub">基金理財</div>
+      <div class="channel-pill is-sub">上市櫃新兵</div>
+    </div>
+
+    <!-- Header -->
+    <header class="site-header">
+      <div class="site-header-left">
+        <div class="logo-mark">
+          <span>DJ</span>
+        </div>
+        <div class="logo-texts">
+          <div class="logo-main">MoneyDJTV</div>
+          <div class="logo-sub">財經影音｜即時洞察</div>
+        </div>
+      </div>
+
+      <div class="site-header-right">
+        <nav class="nav-links" aria-label="主選單">
+          <button class="nav-link is-live" type="button">
+            <span class="nav-link-badge"></span>
+            直播中
+          </button>
+          <button class="nav-link" type="button">節目表</button>
+          <button class="nav-link" type="button">主題專區</button>
+          <button class="nav-link" type="button">專家名人</button>
+        </nav>
+
+        <div class="search-input" aria-label="搜尋影音">
+          <span>搜尋節目、個股、主題</span>
+          <span class="search-kbd">⌘ K</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- 首屏：主打影音 + 右側列表 -->
+    <section class="main-grid" aria-label="焦點影音">
+      <article class="hero">
+        <div class="hero-video-shell">
+          <div class="hero-video-inner">
+            <div class="hero-live-tag">
+              <span class="hero-live-dot"></span>
+              LIVE｜產業焦點
+            </div>
+            <div class="hero-time">25:36</div>
+            <div class="hero-play" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="hero-meta">
+          <div class="hero-tag-row">
+            <div class="hero-tag">
+              新股亮相
+              <span>7823 奧義賽博</span>
+            </div>
+            <div class="hero-caption">
+              <span>12 views</span>
+              <span class="hero-caption-dot"></span>
+              <span>Feb 23, 2026</span>
+            </div>
+          </div>
+
+          <h1 class="hero-title">
+            AI、數位轉型帶來資安新風險，奧義賽博如何搶攻國際資安商機？
+          </h1>
+
+          <p class="hero-desc">
+            AI 與數位轉型加速發展，資安事件層出不窮，也同步推升資安需求與市場規模。即將登錄創新板的
+            7823 奧義賽博，憑藉高度自動化 AI 偵測技術、完整產品布局與在地威脅情資優勢，成為台灣少數具備
+            國際級實績的資安科技公司，本集帶你掌握奧義的成長關鍵與後市展望。
+          </p>
+        </div>
+      </article>
+
+      <aside class="hero-aside" aria-label="更多推薦影音">
+        <div class="aside-title-row">
+          <span>最新上架</span>
+          <span class="aside-more">VIEW ALL</span>
+        </div>
+
+        <div class="aside-list">
+          <button class="aside-item" type="button">
+            <div class="aside-thumb" aria-hidden="true"></div>
+            <div class="aside-content">
+              <div class="aside-tag-row">
+                <span class="aside-tag">半導體供應鏈</span>
+                <span>18:42</span>
+              </div>
+              <div class="aside-title">
+                台積鏈展望 2026｜高階製程與 CoWoS 產能持續滿載？
+              </div>
+            </div>
+          </button>
+
+          <button class="aside-item" type="button">
+            <div class="aside-thumb" aria-hidden="true"></div>
+            <div class="aside-content">
+              <div class="aside-tag-row">
+                <span class="aside-tag">AI 應用</span>
+                <span>21:05</span>
+              </div>
+              <div class="aside-title">
+                從雲端到邊緣，誰是下一波 AI 設備黑馬？
+              </div>
+            </div>
+          </button>
+
+          <button class="aside-item" type="button">
+            <div class="aside-thumb" aria-hidden="true"></div>
+            <div class="aside-content">
+              <div class="aside-tag-row">
+                <span class="aside-tag">匯率 &amp; 債市</span>
+                <span>15:27</span>
+              </div>
+              <div class="aside-title">
+                美債殖利率回落，新興市場債與高收債怎麼配置？
+              </div>
+            </div>
+          </button>
+
+          <button class="aside-item" type="button">
+            <div class="aside-thumb" aria-hidden="true"></div>
+            <div class="aside-content">
+              <div class="aside-tag-row">
+                <span class="aside-tag">ETF 專題</span>
+                <span>12:18</span>
+              </div>
+              <div class="aside-title">
+                高股息 vs. 成長股 ETF，2026 年怎麼選？
+              </div>
+            </div>
+          </button>
+        </div>
+      </aside>
+    </section>
+
+    <!-- 第二段：左側主題區 + 右側排行 -->
+    <section class="second-row" aria-label="主題影音與排行">
+      <section class="section-card" aria-label="產業深度專題">
+        <header class="section-header">
+          <div>
+            <div class="section-header-title">產業深度專題</div>
+            <div class="section-header-tagline">追蹤 AI、車電、資安等關鍵趨勢</div>
+          </div>
+        </header>
+
+        <div class="section-grid-2x2">
+          <article class="video-card">
+            <div class="video-thumb" aria-hidden="true"></div>
+            <h2 class="video-title">
+              車用電子接棒？從 MCU、功率半導體看車用供應鏈機會
+            </h2>
+            <div class="video-meta">
+              <span>20:11</span>
+              <span class="video-dot"></span>
+              <span>台股｜車電</span>
+            </div>
+          </article>
+
+          <article class="video-card">
+            <div class="video-thumb" aria-hidden="true"></div>
+            <h2 class="video-title">
+              資安防線升級，零信任架構如何改變企業防護思維？
+            </h2>
+            <div class="video-meta">
+              <span>17:05</span>
+              <span class="video-dot"></span>
+              <span>資安｜企業 IT</span>
+            </div>
+          </article>
+
+          <article class="video-card">
+            <div class="video-thumb" aria-hidden="true"></div>
+            <h2 class="video-title">
+              AI PC 與邊緣運算浪潮，供應鏈布局一次看懂
+            </h2>
+            <div class="video-meta">
+              <span>22:30</span>
+              <span class="video-dot"></span>
+              <span>AI 裝置</span>
+            </div>
+          </article>
+
+          <article class="video-card">
+            <div class="video-thumb" aria-hidden="true"></div>
+            <h2 class="video-title">
+              CoWoS 擴產後，ABF 載板與封測族群誰最受惠？
+            </h2>
+            <div class="video-meta">
+              <span>19:14</span>
+              <span class="video-dot"></span>
+              <span>先進封裝</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <aside class="section-card" aria-label="熱門排行榜">
+        <header class="section-header">
+          <div>
+            <div class="section-header-title">本週熱門排行</div>
+            <div class="section-header-tagline">依觀看數與互動綜合排序</div>
+          </div>
+        </header>
+
+        <div class="list-stack">
+          <div class="list-row">
+            <div class="video-thumb" aria-hidden="true"></div>
+            <div class="aside-content">
+              <div class="aside-tag-row">
+                <span class="aside-tag">早盤氣象</span>
+                <span>#1</span>
+              </div>
+              <div class="aside-title">
+                開盤前必看：今日關鍵三大題材與法人動向
+              </div>
+            </div>
+          </div>
+
+          <div class="list-row">
+            <div class="video-thumb" aria-hidden="true"></div>
+            <div class="aside-content">
+              <div class="aside-tag-row">
+                <span class="aside-tag">ETF 觀察</span>
+                <span>#2</span>
+              </div>
+              <div class="aside-title">
+                配息策略怎麼選？高股息、月配息、產業主題一次比較
+              </div>
+            </div>
+          </div>
+
+          <div class="list-row">
+            <div class="video-thumb" aria-hidden="true"></div>
+            <div class="aside-content">
+              <div class="aside-tag-row">
+                <span class="aside-tag">美股焦點</span>
+                <span>#3</span>
+              </div>
+              <div class="aside-title">
+                科技巨頭財報周，AI 投入與資本支出觀察重點
+              </div>
+            </div>
+          </div>
+
+          <div class="list-row">
+            <div class="video-thumb" aria-hidden="true"></div>
+            <div class="aside-content">
+              <div class="aside-tag-row">
+                <span class="aside-tag">匯率策略</span>
+                <span>#4</span>
+              </div>
+              <div class="aside-title">
+                新台幣、日圓與美元走勢，投資組合如何避險？
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- 下方區塊：兩列四格卡片 -->
+    <section class="bottom-blocks" aria-label="主題區塊">
+      <section class="bottom-row" aria-label="台股主題區">
+        <header class="section-header">
+          <div>
+            <div class="section-header-title">台股主題精選</div>
+            <div class="section-header-tagline">從盤面結構看資金輪動與法人布局</div>
+          </div>
+        </header>
+
+        <div class="bottom-grid">
+          <article class="mini-card">
+            <div class="mini-thumb" aria-hidden="true"></div>
+            <div class="mini-title">IC 設計族群修正後，誰有機會率先築底反彈？</div>
+          </article>
+          <article class="mini-card">
+            <div class="mini-thumb" aria-hidden="true"></div>
+            <div class="mini-title">金融股殖利率回到甜蜜區，存股族如何布局？</div>
+          </article>
+          <article class="mini-card">
+            <div class="mini-thumb" aria-hidden="true"></div>
+            <div class="mini-title">AI 伺服器拉貨續強，被動元件與連接器跟漲？</div>
+          </article>
+          <article class="mini-card">
+            <div class="mini-thumb" aria-hidden="true"></div>
+            <div class="mini-title">散裝航運與貨櫃輪，運價循環與股價關聯解析</div>
+          </article>
+        </div>
+      </section>
+
+      <section class="bottom-row" aria-label="基金與理財">
+        <header class="section-header">
+          <div>
+            <div class="section-header-title">基金 &amp; 理財專區</div>
+            <div class="section-header-tagline">長線資產配置、退休規劃一次掌握</div>
+          </div>
+        </header>
+
+        <div class="bottom-grid">
+          <article class="mini-card">
+            <div class="mini-thumb" aria-hidden="true"></div>
+            <div class="mini-title">全球股債均衡配置，2026 年該降風險還是拉持股？</div>
+          </article>
+          <article class="mini-card">
+            <div class="mini-thumb" aria-hidden="true"></div>
+            <div class="mini-title">美元資產仍具吸引力？多幣別債券基金怎麼看</div>
+          </article>
+          <article class="mini-card">
+            <div class="mini-thumb" aria-hidden="true"></div>
+            <div class="mini-title">退休族現金流規劃，月配息商品選擇與風險</div>
+          </article>
+          <article class="mini-card">
+            <div class="mini-thumb" aria-hidden="true"></div>
+            <div class="mini-title">用定期定額參與波動市場，實測績效與心態調整</div>
+          </article>
+        </div>
+      </section>
+    </section>
+
+    <footer class="footer">
+      © 2026 MoneyDJTV — 以上內容僅供投資參考，投資人應自行判斷與承擔風險。
+    </footer>
+  </div>
+</body>
+</html>
+

@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>小廢物清算機｜零食精算師</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -10,92 +10,77 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <main class="app" data-node-id="1:2">
-    <section class="top" aria-labelledby="amount-label">
+  <main class="app">
+    <section class="top">
 
-      <!-- 標題列：金額輸入 + 快速查詢 -->
+      <!-- title：金額輸入 + 零用金查詢頁 -->
       <div class="title">
-        <div class="amount-input">
-          <div class="icon-arrow" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M3 9H15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-              <path d="M10 4.5L15 9L10 13.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </div>
-          <label id="amount-label" class="sr-only" for="amount">請輸入零食金剩餘金額</label>
-          <input id="amount" inputmode="numeric" pattern="[0-9]*" placeholder="輸入剩餘金額" />
+        <div class="input-field">
+          <label class="input-box" for="amount">
+            <img src="./assets/icons/arrow-right.svg" width="18" height="18" alt="">
+            <span class="sr-only">輸入剩餘零用金額</span>
+            <input id="amount" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="輸入剩餘零用金額">
+          </label>
         </div>
-        <button id="quick-query" class="btn btn-outline" type="button">快速查詢</button>
+        <button id="quick-query" class="btn btn-outline" type="button">零用金查詢頁</button>
       </div>
 
-      <!-- 內容區：已選取 + 選擇卡片 -->
-      <div class="content">
+      <!-- 結果卡片（計算後出現） -->
+      <div id="result-cards" class="result-cards" aria-live="polite" hidden></div>
 
-        <!-- 已選取的價格 -->
-        <div class="selected-board">
-          <p class="selected-label">你選取了</p>
-          <div class="selected-list" id="selected-list" aria-live="polite" aria-label="已選取的零食價格"></div>
+      <!-- 你想買 -->
+      <div id="selected-board" class="selected-board">
+        <div class="board-title">
+          <span>你想買</span>
+          <span id="quip" class="quip" aria-live="polite"></span>
         </div>
-
-        <!-- 選擇卡片 -->
-        <div class="pick-box">
-
-          <!-- 預設品項列 -->
-          <div class="pick-row pick-row--border">
-            <div class="row-name">預設品項</div>
-            <div class="pills-list" id="price-pills" role="group" aria-label="零食品項金額選擇"></div>
-          </div>
-
-          <!-- 手動新增列 -->
-          <div class="pick-row">
-            <div class="row-name">手動新增</div>
-            <div class="manual-add">
-              <div class="manual-input-wrap">
-                <input id="custom-price" inputmode="numeric" pattern="[0-9]*" placeholder="請輸入價格" aria-label="手動新增零食價格" />
-              </div>
-              <button id="add-price" class="btn btn-outline btn-sm" type="button">新增</button>
-            </div>
-          </div>
-
-        </div>
-      </div>
-
-      <!-- 計算按鈕 -->
-      <button id="calc" class="btn btn-primary btn-full" type="button">
-        <span>零食精算GO ᕕ ( ᐛ ) ᕗ</span>
-      </button>
-
-    </section>
-
-    <section class="panel">
-      <!-- Loading 動畫 -->
-      <div id="loading" class="loading-container">
-        <div class="loading-dot"></div>
-      </div>
-
-      <!-- 結果內容 -->
-      <div class="panel-results" id="panel-results">
-        <div class="toggle" role="tablist" aria-label="計算模式">
-          <button id="mode-max-variety" class="toggle-btn is-active" role="tab" aria-selected="true">買最多樣</button>
-          <button id="mode-min-left" class="toggle-btn" role="tab" aria-selected="false">剩餘最少錢</button>
-          <button id="mode-max-types" class="toggle-btn" role="tab" aria-selected="false">買最多種</button>
-        </div>
-
-        <div class="list" aria-live="polite">
-          <div class="list-title">你可以購買：</div>
-          <div id="result-list" class="units"></div>
-        </div>
-
-        <div class="remain">
-          <div class="remain-title">剩餘</div>
-          <div id="remain-price" class="price-box">
-            <div class="price-val">0</div>
-            <div class="price-unit">元</div>
-          </div>
-        </div>
+        <div id="pick-items" class="pick-items" aria-label="已選取的品項"></div>
+        <p class="disclaimer"><b>【警語】</b><br>本頁面所提供之計算結果僅供參考，不構成任何購買建議或保證。消費者應審慎評估自身口腹之慾與熱量承受能力，並自行決定購買標的，盈虧（含體重增減）自負。本頁面無法預知零食補給之時間與品項，過去之貨架狀況不代表未來之供貨表現，請自行掌握購買時機。</p>
       </div>
     </section>
   </main>
+
+  <div id="overlay" class="overlay" aria-hidden="true"></div>
+
+  <!-- 底部品項面板 -->
+  <section id="sheet" class="sheet" aria-label="預設品項">
+    <div id="sheet-handle" class="sheet-name">
+      <span class="sheet-grip" aria-hidden="true"></span>
+      <span class="sheet-title">預設品項</span>
+      <button id="sheet-toggle" class="icon-btn" type="button" aria-label="展開品項面板" aria-expanded="false">
+        <img class="icon-expand" src="./assets/icons/scale-up.svg" width="12" height="12" alt="">
+        <img class="icon-collapse" src="./assets/icons/scale-down.svg" width="12" height="12" alt="">
+      </button>
+    </div>
+
+    <div id="item-list" class="item-list" role="group" aria-label="品項選擇">
+      <p class="list-status">品項載入中…</p>
+    </div>
+
+    <div class="button-bar">
+      <!-- 手動輸入 -->
+      <div id="free-button" class="free-button">
+        <button id="free-trigger" class="free-trigger" type="button">
+          <span class="free-label">手動價格</span>
+          <img src="./assets/icons/point.svg" width="18" height="18" alt="">
+        </button>
+        <form id="free-form" class="free-form" hidden>
+          <span class="free-label">手動價格</span>
+          <img class="divider" src="./assets/icons/divider.svg" width="1" height="24" alt="">
+          <input id="free-input" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="輸入價格" placeholder="0" enterkeyhint="done">
+        </form>
+      </div>
+
+      <button id="calc" class="btn btn-primary" type="button">
+        <span class="btn-text">精算 ᕕ ( ᐛ ) ᕗ</span>
+      </button>
+    </div>
+
+    <!-- 結果模式：重挑商品 -->
+    <div class="reset-bar">
+      <button id="reset-pick" class="reset-btn" type="button">重挑商品</button>
+    </div>
+  </section>
 
   <script src="./app.js"></script>
 </body>

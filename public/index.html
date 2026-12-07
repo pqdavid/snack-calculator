@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>小廢物清算機｜零食精算師</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    /* 小廢物清算機樣式 */
+    :root {
+      --gap-p-sm: 6px;
+      --gap-p-default: 12px;
+      --gap-m-sm: 12px;
+      --gap-m-default: 24px;
+      --gap-m-xl: 48px;
+      --gap-p-xl: 24px;
+      
+      --bg-wallpaper: #fafafa;
+      --bg-default: #ffffff;
+      --bg-tableHeaderDefault: #f0f0f0;
+      
+      --text-default-signage: #7a7a7a;
+      --text-default-disable: #cccccc;
+      --text-default: #3a3a3a;
+      
+      --border-default-inner: #e0e0e0;
+      --icon-inverse: #ffffff;
+      --primary: #4488ff;
+      
+      --card-default: 12px;
+      --card-lg: 24px;
+      --sizing-default: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Noto Sans TC", "Noto Sans CJK TC", sans-serif;
+      background-color: var(--bg-wallpaper);
+      color: var(--text-default);
+      line-height: 1.5;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .top {
+      background: var(--bg-default);
+      border-radius: var(--card-lg);
+      padding: var(--gap-p-xl);
+      margin-bottom: var(--gap-m-default);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      width: 100%;
+      max-width: 500px;
+    }
+
+    .amount-input {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-p-default);
+      margin-bottom: var(--gap-m-default);
+    }
+
+    .icon-arrow {
+      color: var(--primary);
+      font-size: 18px;
+    }
+
+    .employee-input {
+      flex: 1;
+      padding: var(--gap-p-default) var(--gap-p-default);
+      border: 1px solid var(--border-default-inner);
+      border-radius: var(--card-default);
+      font-size: 16px;
+      background: var(--bg-default);
+      color: var(--text-default);
+      font-family: inherit;
+    }
+
+    .employee-input::placeholder {
+      color: var(--text-default-signage);
+    }
+
+    .credit-display {
+      background: var(--bg-tableHeaderDefault);
+      padding: var(--gap-p-sm) var(--gap-p-default);
+      border-radius: var(--card-default);
+      text-align: center;
+      min-width: 80px;
+    }
+
+    .credit-label {
+      font-size: 12px;
+      color: var(--text-default-signage);
+      margin-bottom: 4px;
+    }
+
+    .credit-amount {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-default);
+    }
+
+    .credit-unit {
+      font-size: 12px;
+      color: var(--text-default-signage);
+      margin-left: 2px;
+    }
+
+    .pick {
+      margin-bottom: var(--gap-m-default);
+    }
+
+    .pick-title {
+      font-size: 14px;
+      color: var(--text-default-signage);
+      margin-bottom: var(--gap-p-default);
+    }
+
+    .checkboxes {
+      background: var(--bg-default);
+      border: 1px solid var(--border-default-inner);
+      border-radius: var(--card-default);
+      padding: var(--gap-p-default);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: var(--gap-p-sm);
+    }
+
+    .checkbox-item {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-p-sm);
+      font-size: 13px;
+      color: var(--text-default);
+    }
+
+    .checkbox-item input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+    }
+
+    .checkbox-item.checked {
+      color: var(--primary);
+      font-weight: 500;
+    }
+
+    .btn {
+      width: 100%;
+      background: var(--primary);
+      color: var(--icon-inverse);
+      border: none;
+      padding: var(--gap-p-default) var(--gap-p-default);
+      border-radius: var(--card-default);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--gap-p-default);
+      transition: background 0.2s;
+      font-family: inherit;
+    }
+
+    .btn:hover {
+      background: #3366cc;
+    }
+
+    .btn:disabled {
+      background: var(--text-default-disable);
+      cursor: not-allowed;
+    }
+
+    .icon-arrow-right {
+      font-size: 18px;
+    }
+
+    .panel {
+      background: var(--bg-default);
+      border-radius: var(--card-lg);
+      padding: var(--gap-p-xl);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      width: 100%;
+      max-width: 500px;
+    }
+
+    .toggle {
+      display: flex;
+      gap: var(--gap-p-default);
+      margin-bottom: var(--gap-m-default);
+    }
+
+    .toggle-btn {
+      flex: 1;
+      padding: var(--gap-p-sm) var(--gap-p-default);
+      border: none;
+      border-radius: var(--card-default);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+
+    .toggle-btn.is-active {
+      background: var(--primary);
+      color: var(--icon-inverse);
+    }
+
+    .toggle-btn:not(.is-active) {
+      background: var(--bg-tableHeaderDefault);
+      color: var(--text-default-signage);
+    }
+
+    .list {
+      margin-bottom: var(--gap-m-default);
+    }
+
+    .list-title {
+      font-size: 14px;
+      color: var(--text-default-signage);
+      margin-bottom: var(--gap-p-default);
+    }
+
+    .units {
+      font-size: 14px;
+      color: var(--text-default);
+      line-height: 1.8;
+      margin-bottom: var(--gap-m-default);
+    }
+
+    .remain {
+      text-align: right;
+    }
+
+    .remain-title {
+      font-size: 12px;
+      color: var(--text-default-signage);
+      margin-bottom: 4px;
+    }
+
+    .price-box {
+      display: inline-block;
+      background: var(--bg-tableHeaderDefault);
+      padding: var(--gap-p-sm) var(--gap-p-default);
+      border-radius: var(--card-default);
+      text-align: center;
+    }
+
+    .price-val {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-default);
+    }
+
+    .price-unit {
+      font-size: 12px;
+      color: var(--text-default-signage);
+      margin-left: 2px;
+    }
+
+    .loading {
+      display: none;
+      text-align: center;
+      padding: var(--gap-m-default);
+      color: var(--text-default-signage);
+    }
+
+    .loading.show {
+      display: block;
+    }
+
+    .spinner {
+      width: 20px;
+      height: 20px;
+      border: 2px solid var(--bg-tableHeaderDefault);
+      border-top: 2px solid var(--primary);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      display: inline-block;
+      margin-right: var(--gap-p-default);
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .error {
+      color: #e74c3c;
+      font-size: 14px;
+      margin-top: var(--gap-p-default);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <main class="app" data-node-id="1:2">
+    <section class="top" aria-labelledby="employee-label">
+      <div class="amount-input">
+        <span class="icon-arrow" aria-hidden="true">➔</span>
+        <label id="employee-label" class="sr-only" for="employee">請輸入員工編號</label>
+        <input id="employee" type="text" placeholder="請輸入員工編號" aria-describedby="employee-help" />
+        <div class="credit-display">
+          <div class="credit-label">剩餘零食金:</div>
+          <div class="credit-amount" id="credit-amount">0</div>
+          <span class="credit-unit">元</span>
+        </div>
+      </div>
+      
+      <div class="loading" id="loading">
+        <span class="spinner"></span>
+        查詢中...
+      </div>
+      
+      <div class="error" id="error" style="display: none;"></div>
+      
+      <div class="pick" role="group" aria-labelledby="pick-label">
+        <div id="pick-label" class="pick-title">零食品項金額有：</div>
+        <div class="checkboxes" id="price-options"></div>
+      </div>
+      
+      <button id="calc" class="btn primary" type="button" disabled>
+        <span>零食精算師</span>
+        <span class="icon-arrow-right" aria-hidden="true">➜</span>
+      </button>
+    </section>
+
+    <section class="panel">
+      <div class="toggle" role="tablist" aria-label="計算模式">
+        <button id="mode-max-items" class="toggle-btn is-active" role="tab" aria-selected="true">買最多品項</button>
+        <button id="mode-min-left" class="toggle-btn" role="tab" aria-selected="false">剩餘最少錢</button>
+      </div>
+
+      <div class="list" aria-live="polite">
+        <div class="list-title">你可以購買：</div>
+        <div id="result-list" class="units">請先輸入員工編號並選擇零食價格</div>
+      </div>
+
+      <div class="remain">
+        <div class="remain-title">剩餘</div>
+        <div id="remain-price" class="price-box">
+          <div class="price-val">0</div>
+          <div class="price-unit">元</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // 小廢物清算機 JavaScript - 員工編號查詢版本
+    class SnackCalculator {
+      constructor() {
+        this.amount = 0;
+        this.selectedPrices = new Set();
+        this.mode = "max-items"; // "max-items" or "min-left"
+        
+        this.init();
+      }
+      
+      init() {
+        this.setupEventListeners();
+        this.renderPriceOptions();
+        this.updateResults();
+      }
+      
+      setupEventListeners() {
+        // 員工編號輸入
+        const employeeInput = document.getElementById("employee");
+        employeeInput.addEventListener("input", (e) => {
+          const employeeId = e.target.value.trim();
+          if (employeeId.length >= 3) {
+            this.fetchCreditFromAPI(employeeId);
+          } else {
+            this.resetCredit();
+          }
+        });
+        
+        // 計算按鈕
+        const calcBtn = document.getElementById("calc");
+        calcBtn.addEventListener("click", () => {
+          this.updateResults();
+        });
+        
+        // 模式切換
+        const maxItemsBtn = document.getElementById("mode-max-items");
+        const minLeftBtn = document.getElementById("mode-min-left");
+        
+        maxItemsBtn.addEventListener("click", () => {
+          this.setMode("max-items");
+        });
+        
+        minLeftBtn.addEventListener("click", () => {
+          this.setMode("min-left");
+        });
+      }
+      
+      renderPriceOptions() {
+        const priceOptions = document.getElementById("price-options");
+        const prices = [17, 18, 21, 23, 24, 25, 27, 32, 33, 34, 35, 41, 53];
+        
+        // 全選選項
+        const selectAllLabel = document.createElement("label");
+        selectAllLabel.className = "checkbox-item";
+        selectAllLabel.innerHTML = `
+          <input type="checkbox" id="select-all">
+          全選
+        `;
+        priceOptions.appendChild(selectAllLabel);
+        
+        // 價格選項
+        prices.forEach(price => {
+          const label = document.createElement("label");
+          label.className = "checkbox-item";
+          label.innerHTML = `
+            <input type="checkbox" class="price-checkbox" value="${price}">
+            ${price}元
+          `;
+          priceOptions.appendChild(label);
+        });
+        
+        // 綁定全選事件
+        const selectAllCheckbox = document.getElementById("select-all");
+        selectAllCheckbox.addEventListener("change", (e) => {
+          const isChecked = e.target.checked;
+          const priceCheckboxes = document.querySelectorAll('.price-checkbox');
+          priceCheckboxes.forEach(cb => {
+            cb.checked = isChecked;
+          });
+          this.updateSelectedPrices();
+        });
+        
+        // 綁定價格選擇事件
+        const priceCheckboxes = document.querySelectorAll('.price-checkbox');
+        priceCheckboxes.forEach(cb => {
+          cb.addEventListener('change', () => {
+            this.updateSelectedPrices();
+            // 更新全選狀態
+            const checkedCount = Array.from(priceCheckboxes).filter(cb => cb.checked).length;
+            selectAllCheckbox.checked = checkedCount === priceCheckboxes.length;
+            selectAllCheckbox.indeterminate = checkedCount > 0 && checkedCount < priceCheckboxes.length;
+          });
+        });
+      }
+      
+      updateSelectedPrices() {
+        this.selectedPrices.clear();
+        const priceCheckboxes = document.querySelectorAll('.price-checkbox');
+        priceCheckboxes.forEach(cb => {
+          if (cb.checked) {
+            this.selectedPrices.add(parseInt(cb.value));
+          }
+        });
+        
+        // 啟用/禁用計算按鈕
+        const calcBtn = document.getElementById("calc");
+        calcBtn.disabled = this.selectedPrices.size === 0 || this.amount === 0;
+      }
+      
+      async fetchCreditFromAPI(employeeId) {
+        this.showLoading(true);
+        this.hideError();
+        
+        try {
+          const response = await fetch(`/api/credit?emp=${encodeURIComponent(employeeId)}`);
+          const data = await response.json();
+          
+          if (response.ok) {
+            this.amount = data.credit;
+            this.updateCreditDisplay();
+            this.updateSelectedPrices(); // 重新檢查按鈕狀態
+            this.updateResults();
+          } else {
+            throw new Error(data.error || '查詢失敗');
+          }
+        } catch (error) {
+          this.showError(`查詢失敗: ${error.message}`);
+          this.resetCredit();
+        } finally {
+          this.showLoading(false);
+        }
+      }
+      
+      resetCredit() {
+        this.amount = 0;
+        this.updateCreditDisplay();
+        this.updateSelectedPrices();
+        this.updateResults();
+      }
+      
+      updateCreditDisplay() {
+        const creditAmount = document.getElementById("credit-amount");
+        creditAmount.textContent = this.amount;
+      }
+      
+      showLoading(show) {
+        const loading = document.getElementById("loading");
+        if (show) {
+          loading.classList.add("show");
+        } else {
+          loading.classList.remove("show");
+        }
+      }
+      
+      showError(message) {
+        const error = document.getElementById("error");
+        error.textContent = message;
+        error.style.display = "block";
+      }
+      
+      hideError() {
+        const error = document.getElementById("error");
+        error.style.display = "none";
+      }
+      
+      setMode(mode) {
+        this.mode = mode;
+        
+        // 更新按鈕狀態
+        const maxItemsBtn = document.getElementById("mode-max-items");
+        const minLeftBtn = document.getElementById("mode-min-left");
+        
+        if (mode === "max-items") {
+          maxItemsBtn.classList.add("is-active");
+          maxItemsBtn.setAttribute("aria-selected", "true");
+          minLeftBtn.classList.remove("is-active");
+          minLeftBtn.setAttribute("aria-selected", "false");
+        } else {
+          minLeftBtn.classList.add("is-active");
+          minLeftBtn.setAttribute("aria-selected", "true");
+          maxItemsBtn.classList.remove("is-active");
+          maxItemsBtn.setAttribute("aria-selected", "false");
+        }
+        
+        this.updateResults();
+      }
+      
+      updateResults() {
+        if (this.amount === 0 || this.selectedPrices.size === 0) {
+          const resultList = document.getElementById("result-list");
+          const remainPrice = document.getElementById("remain-price");
+          
+          if (this.amount === 0) {
+            resultList.textContent = "請先輸入員工編號";
+          } else {
+            resultList.textContent = "請選擇至少一個零食價格";
+          }
+          
+          remainPrice.querySelector(".price-val").textContent = "0";
+          return;
+        }
+        
+        let result;
+        if (this.mode === "max-items") {
+          result = this.calculateMaxItems();
+        } else {
+          result = this.calculateMinLeft();
+        }
+        
+        // 更新結果顯示
+        const resultList = document.getElementById("result-list");
+        const remainPrice = document.getElementById("remain-price");
+        
+        resultList.innerHTML = result.display;
+        remainPrice.querySelector(".price-val").textContent = result.remaining;
+      }
+      
+      calculateMaxItems() {
+        // 買最多品項：優先選擇便宜的零食
+        const sortedPrices = Array.from(this.selectedPrices).sort((a, b) => a - b);
+        let remaining = this.amount;
+        let items = [];
+        
+        for (const price of sortedPrices) {
+          const count = Math.floor(remaining / price);
+          if (count > 0) {
+            items.push({ price, count });
+            remaining -= price * count;
+          }
+        }
+        
+        const display = items.map(item => `${item.price}元 × ${item.count}`).join(' + ');
+        
+        return { display, remaining };
+      }
+      
+      calculateMinLeft() {
+        // 剩餘最少錢：優先選擇貴的零食
+        const sortedPrices = Array.from(this.selectedPrices).sort((a, b) => b - a);
+        let remaining = this.amount;
+        let items = [];
+        
+        for (const price of sortedPrices) {
+          const count = Math.floor(remaining / price);
+          if (count > 0) {
+            items.push({ price, count });
+            remaining -= price * count;
+          }
+        }
+        
+        const display = items.map(item => `${item.price}元 × ${item.count}`).join(' + ');
+        
+        return { display, remaining };
+      }
+    }
+    
+    // 初始化應用
+    document.addEventListener('DOMContentLoaded', () => {
+      new SnackCalculator();
+    });
+  </script>
+</body>
+</html>

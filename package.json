@@ -1,0 +1,16 @@
+{
+  "name": "snack-calculator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "零食購買數量計算器（抓取 Yallvend Credit）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "NODE_ENV=development node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "puppeteer": "^22.8.0"
+  }
+}

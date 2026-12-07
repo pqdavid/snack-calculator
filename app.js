@@ -1,336 +1,614 @@
-// 小廢物清算機 JavaScript
-class SnackCalculator {
-  constructor() {
-    this.amount = 0;
-    this.selectedPrices = new Set([21, 23, 32, 33, 34, 35, 41]);
-    this.mode = "max-variety";
-    this.presetPrices = [17, 18, 21, 23, 24, 25, 27, 32, 33, 34, 35, 41, 53];
-    this.customPrices = [];
+// 小廢物清算機 v02
+(() => {
+  "use strict";
 
-    this.init();
-  }
+  const QUICK_QUERY_URL =
+    "https://pay.yallvend.com/app/point_check/point_check?key=54897e8885489ca705c9dc4cd36abeffd22bfa86b69e7fd80ee902576d9b9ea5&country=tw";
+  const SHEET_CSV_URL =
+    "https://docs.google.com/spreadsheets/d/15N3yX3wJfbZzJB4ntnUxaGbL-hCUPO8qw8wWSR-3zKk/gviz/tq?tqx=out:csv&gid=0";
 
-  init() {
-    this.setupEventListeners();
-    this.renderPricePills();
-    this.renderSelectedBoard();
-  }
+  // Sheet 讀取失敗時的備援資料（與 Sheet 內容一致）
+  const FALLBACK_ROWS = [
+    ["豆漿", 21, "飲料"], ["牛奶", 30, "飲料"], ["優酪乳", 24, "飲料"], ["可樂", 21, "飲料"],
+    ["蛋", 23, "零食"], ["貴泡麵", 53, "零食"], ["小泡麵", 23, "零食"], ["陽春泡麵", 21, "零食"],
+    ["18元飲料", 18, "飲料"], ["21元飲料", 21, "飲料"], ["23元飲料", 23, "飲料"],
+    ["26元飲料", 26, "飲料"], ["30元飲料", 30, "飲料"],
+    ["18元零食", 18, "零食"], ["21元零食", 21, "零食"], ["23元零食", 23, "零食"],
+    ["26元零食", 26, "零食"], ["30元零食", 30, "零食"], ["41元零食", 41, "零食"],
+  ];
 
-  setupEventListeners() {
-    // 金額輸入
-    document.getElementById("amount").addEventListener("input", (e) => {
-      this.amount = parseInt(e.target.value) || 0;
-    });
+  const MODES = [
+    { key: "max-qty", name: "買最多樣" },
+    { key: "min-left", name: "剩最少錢" },
+    { key: "max-types", name: "買最多種" },
+  ];
 
-    // 快速查詢按鈕
-    document.getElementById("quick-query").addEventListener("click", () => {
-      window.open("https://pay.yallvend.com/app/point_check/point_check?key=54897e8885489ca705c9dc4cd36abeffd22bfa86b69e7fd80ee902576d9b9ea5&country=tw", "_blank");
-    });
+  // 回話：越下方權重越高
+  const HEALTHY_DRINKS = ["牛奶", "優酪乳", "豆漿"];
+  const QUIPS = [
+    { text: "真是清心寡慾", test: (s) => s.length < 2 },
+    { text: "吃太多的話會變不回來的", test: (s) => s.length > 5 },
+    { text: "你知道一個月只有300嗎", test: (s) => s.length > 7 },
+    { text: "零食不會抱佛腳，你才會", test: () => new Date().getDate() >= 25 },
+    { text: "成年人每日的鈉攝取量應少於2000毫克", test: (s) => s.some((i) => i.name.includes("泡麵")) },
+    {
+      text: "每日「添加糖」攝取量上限約為 50 公克",
+      test: (s) => s.filter((i) => i.type === "飲料" && !HEALTHY_DRINKS.includes(i.name)).length > 3,
+    },
+    {
+      text: "健康寶寶",
+      test: (s) => s.filter((i) => [...HEALTHY_DRINKS, "蛋"].some((k) => i.name.includes(k))).length > 2,
+    },
+  ];
 
-    // 計算按鈕
-    document.getElementById("calc").addEventListener("click", () => {
-      this.updateResultsWithLoading();
-    });
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  };
+  const parsePrice = (value) => {
+    const n = Number(String(value).trim());
+    return Number.isInteger(n) && n > 0 && n <= 9999 ? n : null;
+  };
+  const shake = (node) => {
+    node.classList.remove("shake");
+    void node.offsetWidth;
+    node.classList.add("shake");
+  };
 
-    // 模式切換
-    document.getElementById("mode-max-variety").addEventListener("click", () => {
-      this.setMode("max-variety");
-    });
+  const state = {
+    items: [],              // 品項清單（來自 Sheet）
+    selected: new Map(),    // id -> item（含手動）
+    manualSeq: 0,
+  };
 
-    document.getElementById("mode-min-left").addEventListener("click", () => {
-      this.setMode("min-left");
-    });
-
-    document.getElementById("mode-max-types").addEventListener("click", () => {
-      this.setMode("max-types");
-    });
-
-    // 手動新增
-    document.getElementById("add-price").addEventListener("click", () => {
-      this.addCustomPrice();
-    });
-
-    document.getElementById("custom-price").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") this.addCustomPrice();
-    });
-  }
-
-  addCustomPrice() {
-    const input = document.getElementById("custom-price");
-    const price = parseInt(input.value);
-    if (!price || price <= 0 || price > 9999) return;
-
-    const allPrices = [...this.presetPrices, ...this.customPrices];
-    if (!allPrices.includes(price)) {
-      this.customPrices.push(price);
+  /* ---------- 資料 ---------- */
+  function parseCsv(text) {
+    const rows = [];
+    let row = [], field = "", quoted = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
+        else if (c === '"') quoted = false;
+        else field += c;
+      } else if (c === '"') quoted = true;
+      else if (c === ",") { row.push(field); field = ""; }
+      else if (c === "\n" || c === "\r") {
+        if (c === "\r" && text[i + 1] === "\n") i++;
+        row.push(field); rows.push(row); row = []; field = "";
+      } else field += c;
     }
-    this.selectedPrices.add(price);
-    input.value = "";
-
-    this.renderPricePills();
-    this.renderSelectedBoard();
+    if (field || row.length) { row.push(field); rows.push(row); }
+    return rows;
   }
 
-  togglePrice(price) {
-    if (this.selectedPrices.has(price)) {
-      this.selectedPrices.delete(price);
-    } else {
-      this.selectedPrices.add(price);
+  function toItems(rows) {
+    return rows
+      .map(([name, price, type]) => ({ name: String(name || "").trim(), price: parsePrice(price), type: String(type || "").trim() }))
+      .filter((r) => r.name && r.price)
+      .map((r, i) => ({ id: `s${i}`, ...r }));
+  }
+
+  async function loadItems() {
+    try {
+      const res = await fetch(SHEET_CSV_URL, { cache: "no-store" });
+      if (!res.ok) throw new Error(res.status);
+      const rows = parseCsv(await res.text());
+      const header = rows.shift() || [];
+      if (header[0]?.trim() !== "品名") throw new Error("unexpected header");
+      const items = toItems(rows);
+      if (!items.length) throw new Error("empty");
+      return items;
+    } catch (err) {
+      console.warn("讀取品項 Sheet 失敗，改用內建資料", err);
+      return toItems(FALLBACK_ROWS);
     }
-    this.renderPricePills();
-    this.renderSelectedBoard();
   }
 
-  setMode(mode) {
-    this.mode = mode;
+  /* ---------- 拖曳 ---------- */
+  // 滑鼠：移動超過門檻即開始拖曳；觸控：長按 LONG_PRESS_MS 後才開始（避免和清單捲動衝突）。
+  const LONG_PRESS_MS = 200;
+  const MOVE_THRESHOLD = 6;
+  let activeDrag = null;
 
-    const modes = ["max-variety", "min-left", "max-types"];
-    modes.forEach(m => {
-      const btn = document.getElementById(`mode-${m}`);
-      if (btn) {
-        btn.classList.toggle("is-active", mode === m);
-        btn.setAttribute("aria-selected", mode === m);
+  // 拖曳中阻止頁面/清單捲動（需 non-passive）
+  document.addEventListener("touchmove", (e) => { if (activeDrag) e.preventDefault(); }, { passive: false });
+  document.addEventListener("contextmenu", (e) => { if (activeDrag || e.target.closest(".item-price, .chip")) e.preventDefault(); });
+
+  function makeDraggable(node, { onStart, onMove, onDrop }) {
+    let pending = null;
+    let suppressClick = false;
+
+    const startDrag = () => {
+      const p = pending;
+      const rect = node.getBoundingClientRect();
+      const ghost = node.cloneNode(true);
+      ghost.classList.add("drag-ghost");
+      ghost.removeAttribute("id");
+      ghost.setAttribute("aria-hidden", "true");
+      Object.assign(ghost.style, { width: `${rect.width}px`, height: `${rect.height}px` });
+      document.body.append(ghost);
+      activeDrag = {
+        ghost, rect, node,
+        offsetX: p.x - rect.left, offsetY: p.y - rect.top,
+        startY: p.y, x: p.x, y: p.y,
+      };
+      node.classList.add("is-drag-source");
+      document.body.classList.add("is-dnd");
+      navigator.vibrate?.(10);
+      onStart?.(activeDrag);
+      moveGhost(p.x, p.y);
+    };
+
+    const moveGhost = (x, y) => {
+      const d = activeDrag;
+      d.x = x; d.y = y;
+      d.ghost.style.transform = `translate(${x - d.offsetX}px, ${y - d.offsetY}px) scale(1.06)`;
+      onMove?.(d);
+    };
+
+    const finish = (drop) => {
+      pending = null;
+      const d = activeDrag;
+      if (!d) return;
+      activeDrag = null;
+      suppressClick = true;
+      setTimeout(() => { suppressClick = false; }, 0);
+      document.body.classList.remove("is-dnd");
+      const accepted = drop ? onDrop(d) : false;
+      const ghost = d.ghost;
+      ghost.classList.add("is-leaving");
+      if (accepted) {
+        ghost.style.transform += " scale(0.6)";
+        ghost.style.opacity = "0";
+      } else {
+        // 回到原位
+        ghost.style.transform = `translate(${d.rect.left}px, ${d.rect.top}px)`;
+      }
+      setTimeout(() => {
+        ghost.remove();
+        d.node.classList.remove("is-drag-source");
+      }, 200);
+    };
+
+    // pending 期間改由 window 監聽，指標快速移出元素也追得到
+    const onWinMove = (e) => {
+      if (!pending || e.pointerId !== pending.id) return;
+      if (activeDrag) { moveGhost(e.clientX, e.clientY); return; }
+      const dist = Math.hypot(e.clientX - pending.x, e.clientY - pending.y);
+      if (dist < MOVE_THRESHOLD) return;
+      if (pending.touch) { cleanup(); return; } // 長按前就移動 = 捲動
+      startDrag();
+      moveGhost(e.clientX, e.clientY);
+    };
+    const onWinUp = (e) => { if (pending && e.pointerId === pending.id) { cleanup(); finish(true); } };
+    const onWinCancel = (e) => { if (pending && e.pointerId === pending.id) { cleanup(); finish(false); } };
+    const cleanup = () => {
+      clearTimeout(pending?.timer);
+      window.removeEventListener("pointermove", onWinMove);
+      window.removeEventListener("pointerup", onWinUp);
+      window.removeEventListener("pointercancel", onWinCancel);
+    };
+
+    node.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || activeDrag) return;
+      pending = { x: e.clientX, y: e.clientY, id: e.pointerId, touch: e.pointerType === "touch", timer: null };
+      window.addEventListener("pointermove", onWinMove);
+      window.addEventListener("pointerup", onWinUp);
+      window.addEventListener("pointercancel", onWinCancel);
+      if (pending.touch) {
+        pending.timer = setTimeout(() => { if (pending) startDrag(); }, LONG_PRESS_MS);
       }
     });
 
-    this.updateResults();
+    // 拖曳結束後不觸發 click
+    node.addEventListener("click", (e) => {
+      if (suppressClick) { e.stopImmediatePropagation(); e.preventDefault(); }
+    }, true);
   }
 
-  showPanelWithLoading() {
-    const panel = document.querySelector(".panel");
-    const loading = document.getElementById("loading");
-    const results = document.getElementById("panel-results");
+  const sheetTop = () => $("sheet").getBoundingClientRect().top;
 
-    // 顯示 loading，隱藏結果
-    if (loading) loading.style.display = "flex";
-    if (results) results.classList.remove("is-visible");
+  /* ---------- 品項清單 ---------- */
+  function renderItemList() {
+    const list = $("item-list");
+    list.innerHTML = "";
+    state.items.forEach((item) => {
+      const btn = el("button", `item-price${item.type === "零食" ? " is-snack" : ""}`);
+      btn.type = "button";
+      btn.dataset.id = item.id;
+      btn.setAttribute("aria-label", `選取 ${item.name} ${item.price} 元`);
+      btn.append(el("span", "name", item.name));
+      const divider = el("img", "divider");
+      Object.assign(divider, { src: "./assets/icons/divider.svg", width: 1, height: 24, alt: "" });
+      btn.append(divider, el("span", "price", item.price));
+      btn.addEventListener("click", () => selectItem(item));
 
-    // 面板從下往上滑入
-    if (panel) {
-      panel.style.display = "flex";
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          panel.classList.add("is-visible");
-        });
+      // 往上拖到面板外 = 選取
+      makeDraggable(btn, {
+        onStart: () => { document.body.classList.add("is-dnd-item"); setExpanded(false); },
+        onMove: (d) => $("selected-board").classList.toggle("is-drop-target", d.y < sheetTop()),
+        onDrop: (d) => {
+          document.body.classList.remove("is-dnd-item");
+          $("selected-board").classList.remove("is-drop-target");
+          if (d.y >= sheetTop()) return false;
+          selectItem(item);
+          return true;
+        },
       });
-    }
-  }
-
-  showResults() {
-    const loading = document.getElementById("loading");
-    const results = document.getElementById("panel-results");
-
-    if (loading) loading.style.display = "none";
-
-    // 結果淡入
-    if (results) {
-      requestAnimationFrame(() => {
-        results.classList.add("is-visible");
-      });
-    }
-  }
-
-  renderPricePills() {
-    const container = document.getElementById("price-pills");
-    container.innerHTML = "";
-
-    const allPrices = [...this.presetPrices, ...this.customPrices]
-      .sort((a, b) => a - b)
-      .filter(price => !this.selectedPrices.has(price));
-
-    allPrices.forEach(price => {
-      const pill = document.createElement("button");
-      pill.className = "price-pill";
-      pill.type = "button";
-      pill.setAttribute("aria-pressed", "false");
-
-      const numEl = document.createElement("span");
-      numEl.className = "pill-num";
-      numEl.textContent = price;
-
-      const unitEl = document.createElement("span");
-      unitEl.className = "pill-unit";
-      unitEl.textContent = "元";
-
-      const addIcon = document.createElement("span");
-      addIcon.className = "pill-icon--add";
-      addIcon.innerHTML = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7 1v12M1 7h12" stroke="#3a3a3a" stroke-width="1.5" stroke-linecap="round"/></svg>`;
-
-      const removeIcon = document.createElement("span");
-      removeIcon.className = "pill-icon--remove";
-      removeIcon.innerHTML = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1 7h12" stroke="#1a1a1a" stroke-width="1.5" stroke-linecap="round"/></svg>`;
-
-      pill.appendChild(numEl);
-      pill.appendChild(unitEl);
-      pill.appendChild(addIcon);
-      pill.appendChild(removeIcon);
-      // 藥丸只允許新增（刪除改由「你選取了」區塊的 × 操作）
-      pill.addEventListener("click", () => {
-        if (!this.selectedPrices.has(price)) this.togglePrice(price);
-      });
-      container.appendChild(pill);
+      list.append(btn);
     });
+    list.append(el("p", "list-status list-all-picked", "全部都選了，真有你的"));
+    syncItemList();
   }
 
-  renderSelectedBoard() {
-    const container = document.getElementById("selected-list");
-    container.innerHTML = "";
-
-    const selected = [...this.selectedPrices].sort((a, b) => b - a);
-
-    selected.forEach(price => {
-      const box = document.createElement("div");
-      box.className = "big-price-box";
-
-      const val = document.createElement("span");
-      val.className = "big-price-val";
-      val.textContent = price;
-
-      const unit = document.createElement("span");
-      unit.className = "big-price-unit";
-      unit.textContent = "元";
-
-      const removeBtn = document.createElement("div");
-      removeBtn.className = "big-price-remove";
-      removeBtn.setAttribute("aria-label", `移除 ${price} 元`);
-      removeBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1 1L11 11M11 1L1 11" stroke="#7a7a7a" stroke-width="1.5" stroke-linecap="round"/></svg>`;
-      removeBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        this.togglePrice(price);
-      });
-
-      box.appendChild(val);
-      box.appendChild(unit);
-      box.appendChild(removeBtn);
-      container.appendChild(box);
+  // 已選取的品項從面板隱藏
+  function syncItemList() {
+    let visible = 0;
+    document.querySelectorAll(".item-price").forEach((btn) => {
+      const picked = state.selected.has(btn.dataset.id);
+      btn.hidden = picked;
+      if (!picked) visible++;
     });
+    const allPicked = document.querySelector(".list-all-picked");
+    if (allPicked) allPicked.hidden = visible > 0 || !state.items.length;
   }
 
-  calculateOptimalPurchase() {
-    if (this.amount <= 0 || this.selectedPrices.size === 0) {
-      return { items: [], remaining: this.amount };
+  function selectItem(item) {
+    if (state.selected.has(item.id)) return;
+    state.selected.set(item.id, item);
+    onSelectionChange();
+  }
+
+  function deselectItem(id) {
+    if (!state.selected.delete(id)) return;
+    onSelectionChange();
+  }
+
+  function addManual(price) {
+    const exists = [...state.selected.values()].some((i) => i.type === "手動" && i.price === price);
+    if (!exists) {
+      const id = `m${++state.manualSeq}`;
+      state.selected.set(id, { id, name: `手動${price}元`, price, type: "手動" });
+      onSelectionChange();
+    }
+  }
+
+  /* ---------- 你想買 + 回話 ---------- */
+  function onSelectionChange() {
+    syncItemList();
+    renderPickItems();
+    renderQuip();
+  }
+
+  function renderPickItems() {
+    const box = $("pick-items");
+    box.innerHTML = "";
+    state.selected.forEach((item) => {
+      // 點擊 = 取消；往下拖到面板 = 取消
+      const chip = el("button", "chip");
+      chip.type = "button";
+      chip.setAttribute("aria-label", `移除 ${item.name}`);
+      chip.append(el("span", "chip-name", item.name));
+      const del = el("span", "chip-del");
+      const icon = el("img");
+      Object.assign(icon, { src: "./assets/icons/del.svg", width: 12, height: 12, alt: "" });
+      del.append(icon);
+      chip.append(del);
+      chip.addEventListener("click", () => deselectItem(item.id));
+
+      const willRemove = (d) => d.y >= sheetTop() || d.y - d.startY > 80;
+      makeDraggable(chip, {
+        onMove: (d) => $("sheet").classList.toggle("is-drop-target", willRemove(d)),
+        onDrop: (d) => {
+          $("sheet").classList.remove("is-drop-target");
+          if (!willRemove(d)) return false;
+          deselectItem(item.id);
+          return true;
+        },
+      });
+      box.append(chip);
+    });
+    box.append(el("p", "pick-empty", "點選或往上拖曳品項到這裡"));
+  }
+
+  function pickQuip(selected) {
+    const matched = QUIPS.map((q, i) => ({ ...q, weight: i + 1 })).filter((q) => q.test(selected));
+    if (!matched.length) return "";
+    let roll = Math.random() * matched.reduce((sum, q) => sum + q.weight, 0);
+    for (const q of matched) {
+      roll -= q.weight;
+      if (roll < 0) return q.text;
+    }
+    return matched[matched.length - 1].text;
+  }
+
+  function renderQuip() {
+    const node = $("quip");
+    const text = pickQuip([...state.selected.values()]);
+    if (node.textContent === text) return;
+    node.textContent = text;
+    node.classList.remove("is-new");
+    void node.offsetWidth;
+    node.classList.add("is-new");
+  }
+
+  /* ---------- 計算 ---------- */
+  // 無限背包 DP；每個 spend 只保留最佳狀態，狀態以鏈結回溯購買內容。
+  function solve(items, budget, mode) {
+    const perSpendKey = mode === "max-types" ? (s) => [s.types, s.qty] : (s) => [s.qty, s.types];
+    const better = (a, b) => {
+      if (!b) return true;
+      const ka = perSpendKey(a), kb = perSpendKey(b);
+      return ka[0] !== kb[0] ? ka[0] > kb[0] : ka[1] > kb[1];
+    };
+
+    let best = new Array(budget + 1).fill(null);
+    best[0] = { qty: 0, types: 0, prev: null, idx: -1 };
+
+    items.forEach((item, idx) => {
+      const p = item.price;
+      if (p > budget) return;
+      const using = new Array(budget + 1).fill(null);
+      for (let s = p; s <= budget; s++) {
+        let cand = null;
+        const fresh = best[s - p];
+        if (fresh) cand = { qty: fresh.qty + 1, types: fresh.types + 1, prev: fresh, idx };
+        const more = using[s - p];
+        if (more) {
+          const c2 = { qty: more.qty + 1, types: more.types, prev: more, idx };
+          if (!cand || better(c2, cand)) cand = c2;
+        }
+        using[s] = cand;
+      }
+      for (let s = p; s <= budget; s++) {
+        if (using[s] && better(using[s], best[s])) best[s] = using[s];
+      }
+    });
+
+    const finalKey = {
+      "max-qty": (st, s) => [st.qty, s, st.types],
+      "min-left": (st, s) => [s, st.qty, st.types],
+      "max-types": (st, s) => [st.types, st.qty, s],
+    }[mode];
+
+    let bestSpend = 0, bestK = finalKey(best[0], 0);
+    for (let s = 1; s <= budget; s++) {
+      if (!best[s]) continue;
+      const k = finalKey(best[s], s);
+      for (let i = 0; i < k.length; i++) {
+        if (k[i] === bestK[i]) continue;
+        if (k[i] > bestK[i]) { bestSpend = s; bestK = k; }
+        break;
+      }
     }
 
-    const prices = Array.from(this.selectedPrices).sort((a, b) => a - b);
-    let remaining = this.amount;
-    const items = [];
-
-    if (this.mode === "max-variety") {
-      // 買最多樣：優先買便宜的，同一種買最多
-      for (const price of prices) {
-        const qty = Math.floor(remaining / price);
-        if (qty > 0) {
-          items.push({ price, quantity: qty });
-          remaining -= price * qty;
-        }
-      }
-    } else if (this.mode === "min-left") {
-      // 剩餘最少錢：優先買貴的
-      for (let i = prices.length - 1; i >= 0; i--) {
-        const price = prices[i];
-        const qty = Math.floor(remaining / price);
-        if (qty > 0) {
-          items.push({ price, quantity: qty });
-          remaining -= price * qty;
-        }
-      }
-    } else if (this.mode === "max-types") {
-      // 買最多種：每種各買1個（由便宜到貴），買最多不同種類
-      for (const price of prices) {
-        if (remaining >= price) {
-          items.push({ price, quantity: 1 });
-          remaining -= price;
-        }
-      }
-      // 剩餘金額補買最便宜的
-      if (remaining > 0 && items.length > 0) {
-        const cheapest = items[0];
-        const extra = Math.floor(remaining / cheapest.price);
-        if (extra > 0) {
-          cheapest.quantity += extra;
-          remaining -= extra * cheapest.price;
-        }
-      }
+    const counts = new Map();
+    for (let st = best[bestSpend]; st && st.idx >= 0; st = st.prev) {
+      counts.set(st.idx, (counts.get(st.idx) || 0) + 1);
     }
-
-    return { items, remaining };
+    const lines = [...counts]
+      .sort(([a], [b]) => a - b)
+      .map(([idx, qty]) => ({ item: items[idx], qty }));
+    return { lines, qty: best[bestSpend].qty, remaining: budget - bestSpend };
   }
 
-  updateResults() {
-    const result = this.calculateOptimalPurchase();
-    this.renderResults(result.items);
-    this.updateRemaining(result.remaining);
-  }
-
-  async updateResultsWithLoading() {
-    this.showPanelWithLoading();
-
-    await new Promise(resolve => setTimeout(resolve, 1000));
-
-    const result = this.calculateOptimalPurchase();
-    this.renderResults(result.items);
-    this.updateRemaining(result.remaining);
-
-    this.showResults();
-  }
-
-  renderResults(items) {
-    const container = document.getElementById("result-list");
-    container.innerHTML = "";
-
-    if (items.length === 0) {
-      container.innerHTML = "<div class=\"no-results\" role=\"status\">無法購買任何品項</div>";
+  function calculate() {
+    const amountInput = $("amount");
+    const budget = parsePrice(amountInput.value);
+    if (!budget) {
+      shake(amountInput.closest(".input-box"));
+      amountInput.focus();
       return;
     }
+    if (!state.selected.size) {
+      setExpanded(false);
+      shake($("sheet-handle"));
+      return;
+    }
+    setExpanded(false);
 
-    items.forEach((item, index) => {
-      if (index > 0) {
-        const separator = document.createElement("div");
-        separator.className = "multiplier separator";
-        separator.textContent = "＋";
-        container.appendChild(separator);
+    const items = [...state.selected.values()];
+    const results = MODES.map((m) => ({ ...m, ...solve(items, budget, m.key) }));
+    renderResults(results);
+    setResultMode(true);
+  }
+
+  // 結果模式：面板縮成「重挑商品」列；點擊後清空選取、面板由下往上回到 50%
+  let resultMode = false;
+  function setResultMode(value) {
+    resultMode = value;
+    sheet.classList.toggle("is-result", value);
+    document.body.classList.toggle("is-result", value);
+    if (!value) setExpanded(false);
+  }
+
+  function resetPick() {
+    state.selected.clear();
+    onSelectionChange();
+    const box = $("result-cards");
+    box.hidden = true;
+    box.innerHTML = "";
+    $("item-list").scrollTop = 0;
+    setResultMode(false);
+  }
+
+  function renderResults(results) {
+    const box = $("result-cards");
+    box.innerHTML = "";
+    results.forEach((r) => {
+      const card = el("article", "result-card");
+      const title = el("div", "card-title");
+      title.append(el("span", "card-name", r.name));
+      const meta = el("span", "card-meta");
+      meta.append("買 ", el("b", null, r.qty), " 樣，剩 ", el("b", null, r.remaining), " 元");
+      title.append(meta);
+      card.append(title);
+
+      if (!r.lines.length) {
+        card.append(el("p", "card-empty", "錢不夠買任何東西 QQ"));
+      } else {
+        const list = el("div", "card-result");
+        r.lines.forEach((line, i) => {
+          if (i > 0) list.append(el("span", "unit-plus", "＋"));
+          const unit = el("span", "unit");
+          unit.append(el("span", "unit-name", line.item.name), el("span", "unit-x", "×"), el("span", "unit-qty", line.qty));
+          list.append(unit);
+        });
+        card.append(list);
       }
+      box.append(card);
+    });
+    box.hidden = false;
+    box.scrollLeft = 0;
+    box.classList.remove("is-enter");
+    void box.offsetWidth;
+    box.classList.add("is-enter");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
-      const unit = document.createElement("div");
-      unit.className = "unit";
+  /* ---------- 底部面板 ---------- */
+  const sheet = $("sheet");
+  const overlay = $("overlay");
+  let expanded = false;
 
-      const priceBox = document.createElement("div");
-      priceBox.className = "price-box";
+  const collapsedH = () => Math.round(window.innerHeight * 0.5);
+  const expandedH = () => Math.max(collapsedH(), window.innerHeight - 156);
 
-      const priceVal = document.createElement("div");
-      priceVal.className = "price-val";
-      priceVal.textContent = item.price;
+  function applyHeight(h) {
+    const min = collapsedH(), max = expandedH();
+    sheet.style.height = `${h}px`;
+    overlay.style.opacity = max > min ? String((h - min) / (max - min)) : "0";
+  }
 
-      const priceUnit = document.createElement("div");
-      priceUnit.className = "price-unit";
-      priceUnit.textContent = "元";
+  function setExpanded(value) {
+    if (resultMode) value = false;
+    expanded = value;
+    applyHeight(value ? expandedH() : collapsedH());
+    sheet.classList.toggle("is-expanded", value);
+    overlay.classList.toggle("is-active", value);
+    const toggle = $("sheet-toggle");
+    toggle.setAttribute("aria-expanded", String(value));
+    toggle.setAttribute("aria-label", value ? "收合品項面板" : "展開品項面板");
+  }
 
-      const multiplier = document.createElement("div");
-      multiplier.className = "multiplier";
-      multiplier.textContent = "×";
+  function setupSheet() {
+    const handle = $("sheet-handle");
+    let drag = null;
 
-      const quantity = document.createElement("div");
-      quantity.className = "quantity";
-      quantity.textContent = item.quantity;
+    handle.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.target.closest("button")) return;
+      drag = { startY: e.clientY, startH: sheet.getBoundingClientRect().height, lastY: e.clientY, lastT: e.timeStamp, v: 0, moved: false };
+      handle.setPointerCapture(e.pointerId);
+      document.body.classList.add("is-dragging");
+    });
 
-      priceBox.appendChild(priceVal);
-      priceBox.appendChild(priceUnit);
-      unit.appendChild(priceBox);
-      unit.appendChild(multiplier);
-      unit.appendChild(quantity);
+    handle.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const dt = e.timeStamp - drag.lastT;
+      if (dt > 0) drag.v = (drag.lastY - e.clientY) / dt; // px/ms，正值 = 往上
+      drag.lastY = e.clientY;
+      drag.lastT = e.timeStamp;
+      const dy = drag.startY - e.clientY;
+      if (Math.abs(dy) > 4) drag.moved = true;
+      const h = Math.min(expandedH(), Math.max(collapsedH(), drag.startH + dy));
+      applyHeight(h);
+      overlay.classList.toggle("is-active", h > collapsedH());
+    });
 
-      container.appendChild(unit);
+    const end = () => {
+      if (!drag) return;
+      document.body.classList.remove("is-dragging");
+      const h = sheet.getBoundingClientRect().height;
+      const mid = (collapsedH() + expandedH()) / 2;
+      let next;
+      if (!drag.moved) next = !expanded;               // 點一下標題列切換
+      else if (Math.abs(drag.v) > 0.5) next = drag.v > 0; // 快速甩動依方向
+      else next = h > mid;
+      drag = null;
+      setExpanded(next);
+    };
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+
+    $("sheet-toggle").addEventListener("click", () => setExpanded(!expanded));
+    $("reset-pick").addEventListener("click", resetPick);
+    overlay.addEventListener("click", () => setExpanded(false));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && expanded) setExpanded(false);
+    });
+    window.addEventListener("resize", () => setExpanded(expanded));
+    setExpanded(false);
+  }
+
+  /* ---------- 手動輸入 ---------- */
+  function setupManual() {
+    const trigger = $("free-trigger");
+    const form = $("free-form");
+    const input = $("free-input");
+
+    const close = () => {
+      input.value = "";
+      form.hidden = true;
+      trigger.hidden = false;
+    };
+    const commit = () => {
+      const price = parsePrice(input.value);
+      if (price) addManual(price);
+      return price;
+    };
+
+    trigger.addEventListener("click", () => {
+      trigger.hidden = true;
+      form.hidden = false;
+      input.focus();
+    });
+    input.addEventListener("input", () => {
+      input.value = input.value.replace(/\D/g, "").slice(0, 4);
+    });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (commit()) {
+        input.value = "";
+        input.focus();
+      } else {
+        shake(form);
+      }
+    });
+    form.addEventListener("focusout", (e) => {
+      if (form.contains(e.relatedTarget)) return;
+      commit();
+      close();
+    });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { input.value = ""; input.blur(); }
     });
   }
 
-  updateRemaining(amount) {
-    const remainPrice = document.getElementById("remain-price");
-    const priceVal = remainPrice.querySelector(".price-val");
-    priceVal.textContent = amount;
-  }
-}
+  /* ---------- 初始化 ---------- */
+  async function init() {
+    const amount = $("amount");
+    amount.maxLength = 4;
+    amount.addEventListener("input", () => {
+      amount.value = amount.value.replace(/\D/g, "").slice(0, 4);
+    });
 
-// 初始化應用
-document.addEventListener("DOMContentLoaded", () => {
-  new SnackCalculator();
-});
+    $("quick-query").addEventListener("click", () => {
+      window.open(QUICK_QUERY_URL, "_blank", "noopener");
+    });
+    $("calc").addEventListener("click", calculate);
+
+    setupSheet();
+    setupManual();
+    renderPickItems();
+    renderQuip();
+
+    state.items = await loadItems();
+    renderItemList();
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();
