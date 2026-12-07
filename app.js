@@ -9,13 +9,20 @@
 
   // Sheet 讀取失敗時的備援資料（與 Sheet 內容一致）
   const FALLBACK_ROWS = [
-    ["豆漿", 21, "飲料"], ["牛奶", 30, "飲料"], ["優酪乳", 24, "飲料"], ["可樂", 21, "飲料"],
-    ["蛋", 23, "零食"], ["貴泡麵", 53, "零食"], ["小泡麵", 23, "零食"], ["陽春泡麵", 21, "零食"],
-    ["18元飲料", 18, "飲料"], ["21元飲料", 21, "飲料"], ["23元飲料", 23, "飲料"],
-    ["26元飲料", 26, "飲料"], ["30元飲料", 30, "飲料"],
-    ["18元零食", 18, "零食"], ["21元零食", 21, "零食"], ["23元零食", 23, "零食"],
-    ["26元零食", 26, "零食"], ["30元零食", 30, "零食"], ["41元零食", 41, "零食"],
+    ["豆漿", 21, "飲料"], ["牛奶", 30, "飲料"], ["優酪乳", 24, "飲料"], ["蛋", 23, "零食"],
+    ["純之茶", 18, "飲料"], ["可爾必思", 21, "飲料"], ["咖啡", 21, "飲料"], ["可樂", 21, "飲料"],
+    ["麥茶", 21, "飲料"], ["茶裏王", 21, "飲料"], ["能量飲料", 25, "飲料"], ["寶礦力", 25, "飲料"],
+    ["Tree Top", 26, "飲料"], ["阿華田", 26, "飲料"], ["果汁", 26, "飲料"], ["調味乳", 27, "飲料"],
+    ["左岸咖啡", 30, "飲料"], ["木瓜牛奶", 30, "飲料"], ["Rich可爾必思", 30, "飲料"],
+    ["科學麵", 10, "零食"], ["陽春泡麵", 21, "零食"], ["鱈魚香絲", 23, "零食"], ["洋芋片", 23, "零食"],
+    ["張君雅", 23, "零食"], ["小泡麵", 23, "零食"], ["品客", 27, "零食"], ["海苔", 27, "零食"],
+    ["鬆餅", 32, "零食"], ["Pocky", 34, "零食"], ["八寶粥", 34, "零食"], ["Oreo", 35, "零食"],
+    ["威德", 38, "零食"], ["卡迪那", 41, "零食"], ["Kid-O", 41, "零食"], ["Enaak（紅）", 41, "零食"],
+    ["Enaak（黃）", 41, "零食"], ["滿漢大餐", 53, "零食"],
   ];
+
+  // 「常用」分頁的品項（依此順序）；「零食」「飲料」分頁顯示該類型全部品項，價格由高至低
+  const COMMON_ITEMS = ["豆漿", "牛奶", "優酪乳", "蛋"];
 
   const MODES = [
     { key: "max-qty", name: "買最多樣" },
@@ -30,7 +37,7 @@
     { text: "吃太多的話會變不回來的", test: (s) => s.length > 5 },
     { text: "你知道一個月只有300嗎", test: (s) => s.length > 7 },
     { text: "零食不會抱佛腳，你才會", test: () => new Date().getDate() >= 25 },
-    { text: "成年人每日的鈉攝取量應少於2000毫克", test: (s) => s.some((i) => i.name.includes("泡麵")) },
+    { text: "成年人每日的鈉攝取量應少於2000毫克", test: (s) => s.some((i) => ["泡麵", "滿漢大餐"].some((k) => i.name.includes(k))) },
     {
       text: "每日「添加糖」攝取量上限約為 50 公克",
       test: (s) => s.filter((i) => i.type === "飲料" && !HEALTHY_DRINKS.includes(i.name)).length > 3,
@@ -62,6 +69,7 @@
     items: [],              // 品項清單（來自 Sheet）
     selected: new Map(),    // id -> item（含手動）
     manualSeq: 0,
+    tab: "常用",            // 目前分頁：常用 / 零食 / 飲料
   };
 
   /* ---------- 資料 ---------- */
@@ -213,10 +221,28 @@
   const sheetTop = () => $("sheet").getBoundingClientRect().top;
 
   /* ---------- 品項清單 ---------- */
+  // 依分頁取出品項：常用 = 固定清單；零食 / 飲料 = 該類型全部，價格高 → 低（同價依 Sheet 順序）
+  function tabItems(tab) {
+    if (tab === "常用") return COMMON_ITEMS.flatMap((name) => state.items.filter((i) => i.name === name));
+    return state.items.filter((i) => i.type === tab).sort((a, b) => b.price - a.price);
+  }
+
+  function setTab(tab) {
+    if (tab === state.tab) return;
+    state.tab = tab;
+    document.querySelectorAll(".toggle-btn").forEach((btn) => {
+      const active = btn.dataset.tab === tab;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+    if (state.items.length) renderItemList();
+    $("item-list").scrollTop = 0;
+  }
+
   function renderItemList() {
     const list = $("item-list");
     list.innerHTML = "";
-    state.items.forEach((item) => {
+    tabItems(state.tab).forEach((item) => {
       const btn = el("button", `item-price${item.type === "零食" ? " is-snack" : ""}`);
       btn.type = "button";
       btn.dataset.id = item.id;
@@ -500,7 +526,7 @@
     let drag = null;
 
     handle.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 || e.target.closest("button")) return;
+      if (e.button !== 0 || e.target.closest("button, .toggle-group")) return;
       drag = { startY: e.clientY, startH: sheet.getBoundingClientRect().height, lastY: e.clientY, lastT: e.timeStamp, v: 0, moved: false };
       handle.setPointerCapture(e.pointerId);
       document.body.classList.add("is-dragging");
@@ -535,6 +561,9 @@
     handle.addEventListener("pointercancel", end);
 
     $("sheet-toggle").addEventListener("click", () => setExpanded(!expanded));
+    document.querySelectorAll(".toggle-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setTab(btn.dataset.tab));
+    });
     $("reset-pick").addEventListener("click", resetPick);
     overlay.addEventListener("click", () => setExpanded(false));
     document.addEventListener("keydown", (e) => {
